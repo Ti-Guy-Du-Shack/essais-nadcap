@@ -8,6 +8,7 @@ Tableau de bord web (GitHub Pages) + base de données commune (Supabase) + avis 
 |---|---|
 | `index.html` | L'application (tableau de bord, utilisateurs, historique) |
 | `supabase/schema.sql` | Création de la base, de la sécurité et du premier administrateur |
+| `supabase/migration-v2.sql` | Départements et destinataires par essai (à exécuter après `schema.sql`) |
 | `scripts/avis.mjs` | Script qui envoie les avis courriel |
 | `.github/workflows/avis-courriel.yml` | Lance le script chaque matin vers 6 h |
 
@@ -21,8 +22,11 @@ Tableau de bord web (GitHub Pages) + base de données commune (Supabase) + avis 
 ## Avis courriel envoyés
 
 À 5 jours, à 1 jour, le jour même, puis en retard (1er jour de retard et ensuite aux 7 jours).
-Destinataires : les utilisateurs actifs du **même département** que l'essai avec « Avis » coché.
-Les **administrateurs** reçoivent aussi les retards, ainsi que les avis d'un département sans destinataire.
+Destinataires, choisis dans chaque essai :
+- **Tout le département** (par défaut) : tous les membres du département de l'essai;
+- **Personnes choisies** : seulement les personnes cochées.
+
+Seuls les utilisateurs actifs avec « Avis » coché reçoivent des courriels. Les **administrateurs** reçoivent aussi tous les retards, ainsi que les avis d'un essai sans destinataire.
 
 ---
 
@@ -31,6 +35,7 @@ Les **administrateurs** reçoivent aussi les retards, ainsi que les avis d'un d�
 1. Créez un compte sur <https://supabase.com>, puis un **nouveau projet** (région : *Canada (Central)*).
 2. Ouvrez `supabase/schema.sql`, remplacez à la fin **`Votre nom`** et **`votre.courriel@exemple.com`** par les vôtres.
 3. Dans Supabase : **SQL Editor → New query**, collez tout le fichier, cliquez **Run**.
+   Faites ensuite la même chose avec `supabase/migration-v2.sql`.
 4. **Authentication → URL Configuration** :
    - *Site URL* : l'adresse GitHub Pages de l'app (ex. `https://ti-guy-du-shack.github.io/essais/`)
    - *Redirect URLs* : ajoutez la même adresse.
@@ -78,13 +83,14 @@ La clé publique peut être visible sans risque : toutes les règles d'accès so
 ## 4. Première utilisation
 
 1. Ouvrez l'app → **Première connexion** → votre courriel (celui du SQL) + un mot de passe.
-2. Onglet **Utilisateurs** → ajoutez les personnes (nom, courriel, département, rôle).
+2. Onglet **Utilisateurs** → ajoutez les personnes (nom, courriel, rôle).
    Chacune fait ensuite « Première connexion » avec son courriel.
-3. **+ Ajouter un essai** : nom, département (même orthographe que pour les utilisateurs), fréquence, échéance.
+3. Onglet **Départements** → créez les départements et cochez leurs membres (une personne peut être dans plusieurs).
+4. **+ Ajouter un essai** : nom, département, fréquence, échéance, et qui reçoit les avis.
 
 ## Rôles
 
-- **Administrateur** : ajoute, modifie, supprime les essais et les utilisateurs.
+- **Administrateur** : gère les essais, les départements et les utilisateurs.
 - **Utilisateur** : consulte le tableau de bord et marque les essais « Fait ».
 
 « Fait » enregistre la date dans l'historique et calcule la prochaine échéance **à partir de la date de réalisation**. Un administrateur peut toujours corriger l'échéance avec « Modifier ».

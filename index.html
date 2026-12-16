@@ -109,6 +109,13 @@
   .fenetre .pied { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
   .apercu { margin-top: 12px; font-size: 14px; background: #f3f6f9; border-radius: 8px; padding: 9px 11px; }
 
+  .choix { border: 1px solid var(--ligne); border-radius: 8px; padding: 6px 10px; max-height: 210px; overflow: auto; margin-top: 4px; }
+  .choix .case { margin: 6px 0; font-size: 14px; }
+  .choix .vide-choix { color: var(--doux); font-size: 13px; padding: 6px 0; }
+  .radios { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
+  .radios .case { margin: 0; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .item .avis { font-size: 12px; color: var(--doux); margin-top: 2px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--texte); color: #fff;
            padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 60; max-width: 90vw; }
   #toast.err { background: var(--rouge); }
@@ -197,6 +204,7 @@
   </header>
   <nav>
     <button data-onglet="tableau" class="actif">Tableau de bord</button>
+    <button data-onglet="departements" class="admin-seul">Départements</button>
     <button data-onglet="utilisateurs" class="admin-seul">Utilisateurs</button>
     <button data-onglet="historique">Historique</button>
   </nav>
@@ -224,6 +232,20 @@
       <div class="liste" id="liste-essais"></div>
     </section>
 
+    <!-- Départements -->
+    <section id="onglet-departements" class="cache">
+      <div class="barre">
+        <strong>Départements et leurs membres</strong>
+        <span class="espace"></span>
+        <button class="btn" id="btn-ajout-dep">+ Ajouter un département</button>
+      </div>
+      <table>
+        <thead><tr><th>Département</th><th>Membres</th><th class="mm">Essais</th><th></th></tr></thead>
+        <tbody id="liste-dep"></tbody>
+      </table>
+      <p class="note">Une personne peut faire partie de plusieurs départements. Par défaut, les avis d'un essai vont à tous les membres de son département; vous pouvez aussi choisir des personnes précises dans chaque essai.</p>
+    </section>
+
     <!-- Utilisateurs -->
     <section id="onglet-utilisateurs" class="cache">
       <div class="barre">
@@ -232,10 +254,10 @@
         <button class="btn" id="btn-ajout-util">+ Ajouter un utilisateur</button>
       </div>
       <table>
-        <thead><tr><th>Nom</th><th class="mm">Courriel</th><th>Département</th><th>Rôle</th><th class="mm">Avis</th><th class="mm">Actif</th><th></th></tr></thead>
+        <thead><tr><th>Nom</th><th class="mm">Courriel</th><th>Départements</th><th>Rôle</th><th class="mm">Avis</th><th class="mm">Actif</th><th></th></tr></thead>
         <tbody id="liste-util"></tbody>
       </table>
-      <p class="note">Après l'ajout, la personne choisit son mot de passe avec « Première connexion » sur l'écran d'accueil, en utilisant le même courriel. Les avis d'un essai vont aux personnes actives de son département qui ont « Avis » coché; les administrateurs reçoivent aussi les retards.</p>
+      <p class="note">Après l'ajout, la personne choisit son mot de passe avec « Première connexion » sur l'écran d'accueil, en utilisant le même courriel. Seules les personnes actives avec « Avis » coché reçoivent des courriels. Les administrateurs reçoivent aussi tous les retards.</p>
     </section>
 
     <!-- Historique -->
@@ -256,7 +278,7 @@
     <label for="fe-nom">Nom de l'essai</label>
     <input id="fe-nom" type="text" required maxlength="200">
     <label for="fe-dep">Département</label>
-    <input id="fe-dep" type="text" list="liste-deps" required maxlength="100">
+    <select id="fe-dep" required></select>
     <label>Fréquence</label>
     <div class="rangee">
       <input id="fe-freq-nb" type="number" min="1" step="1" value="1">
@@ -272,6 +294,12 @@
       <div><label for="fe-derniere">Dernière réalisation</label><input id="fe-derniere" type="date"></div>
       <div><label for="fe-echeance">Prochaine échéance</label><input id="fe-echeance" type="date" required></div>
     </div>
+    <label>Qui reçoit les avis ?</label>
+    <div class="radios">
+      <label class="case"><input type="radio" name="fe-dest" value="dep" checked> Tout le département</label>
+      <label class="case"><input type="radio" name="fe-dest" value="choix"> Personnes choisies</label>
+    </div>
+    <div class="choix" id="fe-dest-liste"></div>
     <label class="case"><input type="checkbox" id="fe-actif" checked> Actif (décocher pour suspendre les avis)</label>
     <div id="fe-msg" class="msg err cache"></div>
     <div class="pied">
@@ -305,8 +333,8 @@
     <input id="fu-nom" type="text" required maxlength="120">
     <label for="fu-courriel">Courriel</label>
     <input id="fu-courriel" type="email" required maxlength="200">
-    <label for="fu-dep">Département</label>
-    <input id="fu-dep" type="text" list="liste-deps" maxlength="100">
+    <label>Départements</label>
+    <div class="choix" id="fu-deps"></div>
     <label for="fu-role">Rôle</label>
     <select id="fu-role">
       <option value="utilisateur">Utilisateur — consulte et marque les essais réalisés</option>
@@ -315,6 +343,22 @@
     <label class="case"><input type="checkbox" id="fu-avis" checked> Reçoit les avis par courriel</label>
     <label class="case"><input type="checkbox" id="fu-actif" checked> Actif (décocher pour retirer l'accès)</label>
     <div id="fu-msg" class="msg err cache"></div>
+    <div class="pied">
+      <button type="button" class="btn second" data-fermer>Annuler</button>
+      <button type="submit" class="btn">Enregistrer</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===================== Fenêtre : département ===================== -->
+<div id="f-dep" class="voile cache">
+  <form class="fenetre" id="form-dep">
+    <h2 id="fd-titre">Ajouter un département</h2>
+    <label for="fd-nom">Nom du département</label>
+    <input id="fd-nom" type="text" required maxlength="100">
+    <label>Membres</label>
+    <div class="choix" id="fd-membres"></div>
+    <div id="fd-msg" class="msg err cache"></div>
     <div class="pied">
       <button type="button" class="btn second" data-fermer>Annuler</button>
       <button type="submit" class="btn">Enregistrer</button>
@@ -334,7 +378,6 @@
   </div>
 </div>
 
-<datalist id="liste-deps"></datalist>
 <div id="toast" class="cache"></div>
 
 <script>
@@ -348,11 +391,11 @@
    ===================================================================== */
 const SUPABASE_URL = 'https://mpdfzcyzgbiiqsgtxssn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_QSUykFRNrieb567elX82hw_Ty1LOP8Y';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 /* ===================================================================== */
 const $ = (id) => document.getElementById(id);
-const etat = { profil: null, essais: [], utilisateurs: [], filtreStatut: '', modeCx: 'connexion', recuperation: false };
+const etat = { profil: null, essais: [], utilisateurs: [], departements: [], membres: [], filtreStatut: '', modeCx: 'connexion', recuperation: false };
 let sb = null;
 
 const STATUTS = {
@@ -426,6 +469,7 @@ function messageErreur(err) {
   if (/rate limit/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
   if (/Password should be/i.test(m)) return 'Mot de passe trop faible (8 caractères minimum).';
   if (/row-level security/i.test(m)) return "Action non permise avec vos droits.";
+  if (/foreign key constraint/i.test(m)) return 'Impossible : cet élément est encore utilisé ailleurs (ex. un département qui a des essais).';
   return m;
 }
 function toast(texte, erreur = false) {
@@ -531,34 +575,56 @@ async function demarrerSession(session) {
 
 /* ---------------------- Onglets ---------------------- */
 function changerOnglet(nom) {
-  if (nom === 'utilisateurs' && etat.profil?.role !== 'admin') nom = 'tableau';
+  if ((nom === 'utilisateurs' || nom === 'departements') && etat.profil?.role !== 'admin') nom = 'tableau';
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('actif', b.dataset.onglet === nom));
-  ['tableau', 'utilisateurs', 'historique'].forEach(o => $('onglet-' + o).classList.toggle('cache', o !== nom));
+  ['tableau', 'departements', 'utilisateurs', 'historique'].forEach(o => $('onglet-' + o).classList.toggle('cache', o !== nom));
   if (nom === 'tableau') chargerEssais();
   if (nom === 'utilisateurs') chargerUtilisateurs();
+  if (nom === 'departements') chargerDepartements();
   if (nom === 'historique') chargerHistorique();
 }
 
 /* ---------------------- Essais ---------------------- */
+async function chargerReferences() {
+  const [d, m, u] = await Promise.all([
+    sb.from('departements').select('*').order('nom'),
+    sb.from('membres_departement').select('*'),
+    sb.from('utilisateurs').select('*').order('nom'),
+  ]);
+  const err = d.error || m.error || u.error;
+  if (err) { toast(messageErreur(err), true); return false; }
+  etat.departements = d.data || [];
+  etat.membres = m.data || [];
+  etat.utilisateurs = u.data || [];
+  majDepartements();
+  return true;
+}
+const nomDep = id => (etat.departements.find(d => d.id === id) || {}).nom || '—';
+const membresDe = depId => etat.membres.filter(m => m.departement_id === depId).map(m => etat.utilisateurs.find(u => u.id === m.utilisateur_id)).filter(Boolean);
+const depsDe = utilId => etat.membres.filter(m => m.utilisateur_id === utilId).map(m => etat.departements.find(d => d.id === m.departement_id)).filter(Boolean);
+const utilParId = id => etat.utilisateurs.find(u => u.id === id);
+function trierNoms(liste) { return liste.sort((a, b) => a.nom.localeCompare(b.nom, 'fr')); }
+
+// Qui recevra les avis d'un essai (même règle que le script courriel)
+function destinatairesDe(e) {
+  const liste = e.destinataires_choisis
+    ? (e.essais_destinataires || []).map(x => utilParId(x.utilisateur_id)).filter(Boolean)
+    : membresDe(e.departement_id);
+  return liste.filter(u => u.actif && u.recoit_avis);
+}
+
 async function chargerEssais() {
-  const { data, error } = await sb.from('essais').select('*').order('prochaine_echeance', { ascending: true, nullsFirst: false });
+  if (!(await chargerReferences())) return;
+  const { data, error } = await sb.from('essais').select('*, essais_destinataires(utilisateur_id)').order('prochaine_echeance', { ascending: true, nullsFirst: false });
   if (error) return toast(messageErreur(error), true);
   etat.essais = data || [];
-  if (etat.profil?.role === 'admin' && !etat.utilisateurs.length) {
-    const r = await sb.from('utilisateurs').select('departement');
-    if (!r.error) etat.utilisateurs = r.data;
-  }
-  majDepartements();
   afficherEssais();
 }
 
 function majDepartements() {
-  const deps = [...new Set([...etat.essais.map(e => e.departement), ...etat.utilisateurs.map(u => u.departement)]
-    .map(d => (d || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-  $('liste-deps').innerHTML = deps.map(d => `<option value="${esc(d)}">`).join('');
   const sel = $('filtre-dep'), choix = sel.value;
-  sel.innerHTML = '<option value="">Tous les départements</option>' + deps.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-  sel.value = deps.includes(choix) ? choix : '';
+  sel.innerHTML = '<option value="">Tous les départements</option>' + etat.departements.map(d => `<option value="${d.id}">${esc(d.nom)}</option>`).join('');
+  sel.value = etat.departements.some(d => d.id === choix) ? choix : '';
 }
 
 function afficherEssais() {
@@ -566,33 +632,39 @@ function afficherEssais() {
   const texte = $('recherche').value.trim().toLowerCase();
   const dep = $('filtre-dep').value;
   const voirInactifs = $('voir-inactifs').checked;
+  const correspond = e => !texte || e.nom.toLowerCase().includes(texte) || nomDep(e.departement_id).toLowerCase().includes(texte);
 
   const enrichis = etat.essais.map(e => {
     const j = joursRestants(e.prochaine_echeance);
     return { ...e, jours: j, statut: statutDe(j) };
   });
 
-  // Compteurs : essais actifs, selon le département et la recherche choisis
-  const base = enrichis.filter(e => e.actif && (!dep || e.departement === dep) && (!texte || e.nom.toLowerCase().includes(texte) || e.departement.toLowerCase().includes(texte)));
+  const base = enrichis.filter(e => e.actif && (!dep || e.departement_id === dep) && correspond(e));
   ['retard', 'auj', 'bientot', 'ok'].forEach(s => { $('n-' + s).textContent = base.filter(e => e.statut === s).length; });
   document.querySelectorAll('.compteur').forEach(c => c.classList.toggle('choisi', c.dataset.filtre === etat.filtreStatut));
 
   const visibles = enrichis
     .filter(e => voirInactifs || (e.actif && e.statut !== 'fait'))
-    .filter(e => !dep || e.departement === dep)
-    .filter(e => !texte || e.nom.toLowerCase().includes(texte) || e.departement.toLowerCase().includes(texte))
+    .filter(e => !dep || e.departement_id === dep)
+    .filter(correspond)
     .filter(e => !etat.filtreStatut || e.statut === etat.filtreStatut)
     .sort((a, b) => (STATUTS[a.statut].ordre - STATUTS[b.statut].ordre) || ((a.jours ?? 99999) - (b.jours ?? 99999)) || a.nom.localeCompare(b.nom, 'fr'));
 
   const liste = $('liste-essais');
   if (!visibles.length) {
-    liste.innerHTML = `<div class="vide">${etat.essais.length ? 'Aucun essai ne correspond aux filtres.' : (admin ? 'Aucun essai pour le moment. Cliquez sur « + Ajouter un essai ».' : 'Aucun essai pour le moment.')}</div>`;
+    liste.innerHTML = `<div class="vide">${etat.essais.length ? 'Aucun essai ne correspond aux filtres.' : (admin ? (etat.departements.length ? 'Aucun essai pour le moment. Cliquez sur « + Ajouter un essai ».' : "Commencez par créer vos départements dans l'onglet « Départements ».") : 'Aucun essai pour le moment.')}</div>`;
     return;
   }
-  liste.innerHTML = visibles.map(e => `
+  liste.innerHTML = visibles.map(e => {
+    const dest = destinatairesDe(e);
+    const avis = !e.actif ? 'Avis suspendus'
+      : !dest.length ? '⚠ Aucun destinataire (avis aux administrateurs)'
+      : e.destinataires_choisis ? '✉ ' + dest.map(u => u.nom).join(', ')
+      : `✉ Tout le département (${dest.length})`;
+    return `
     <div class="item ${STATUTS[e.statut].cls} ${e.actif ? '' : 'inactif'}">
       <div class="bande"></div>
-      <div class="bloc-nom"><div class="nom">${esc(e.nom)}</div><div class="dep">${esc(e.departement)}${e.actif ? '' : ' · <b>suspendu</b>'}</div></div>
+      <div class="bloc-nom"><div class="nom">${esc(e.nom)}</div><div class="dep">${esc(nomDep(e.departement_id))}${e.actif ? '' : ' · <b>suspendu</b>'}</div><div class="avis" title="${esc(avis)}">${esc(avis)}</div></div>
       <div class="details">
         <div class="champ"><small class="masque-desktop">Fréquence</small>${esc(texteFrequence(e))}</div>
         <div class="champ"><small class="masque-desktop">Dernière fois</small>${dateLisible(e.derniere_realisation)}</div>
@@ -604,21 +676,51 @@ function afficherEssais() {
         ${admin ? `<button class="btn second petit" data-editer="${e.id}">Modifier</button>
                    <button class="btn second petit" data-supprimer="${e.id}" title="Supprimer">🗑</button>` : ''}
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
+}
+
+/* ---- Formulaire d'essai ---- */
+function cases(conteneur, items, cochés, videTexte) {
+  $(conteneur).innerHTML = items.length
+    ? items.map(it => `<label class="case"><input type="checkbox" value="${it.id}" ${cochés.has(it.id) ? 'checked' : ''}> ${esc(it.libelle)}</label>`).join('')
+    : `<div class="vide-choix">${esc(videTexte)}</div>`;
+}
+const casesCochees = conteneur => [...$(conteneur).querySelectorAll('input:checked')].map(i => i.value);
+const libelleUtil = u => `${u.nom}${u.actif ? '' : ' (inactif)'}${u.recoit_avis ? '' : ' (avis désactivés)'}`;
+
+function majDestinataires(selection) {
+  const choix = document.querySelector('input[name=fe-dest]:checked').value === 'choix';
+  const conteneur = $('fe-dest-liste');
+  const membres = trierNoms(membresDe($('fe-dep').value));
+  if (!choix) {
+    conteneur.innerHTML = membres.length
+      ? '<div class="vide-choix">' + esc(membres.map(libelleUtil).join(', ')) + '</div>'
+      : '<div class="vide-choix">Ce département n\'a aucun membre : les avis iront aux administrateurs.</div>';
+    return;
+  }
+  const deja = new Set(selection ?? casesCochees('fe-dest-liste'));
+  // Membres du département + personnes déjà choisies hors département
+  const autres = [...deja].map(utilParId).filter(u => u && !membres.includes(u));
+  cases('fe-dest-liste', [...membres, ...trierNoms(autres)].map(u => ({ id: u.id, libelle: libelleUtil(u) })), deja,
+        'Ce département n\'a aucun membre. Ajoutez-en dans l\'onglet « Départements ».');
 }
 
 function ouvrirEssai(e) {
+  if (!etat.departements.length) return toast("Créez d'abord un département dans l'onglet « Départements ».", true);
   $('fe-titre').textContent = e ? "Modifier l'essai" : 'Ajouter un essai';
   $('form-essai').dataset.id = e ? e.id : '';
   $('fe-nom').value = e?.nom || '';
-  $('fe-dep').value = e?.departement || ($('filtre-dep').value || '');
+  $('fe-dep').innerHTML = etat.departements.map(d => `<option value="${d.id}">${esc(d.nom)}</option>`).join('');
+  $('fe-dep').value = e?.departement_id || $('filtre-dep').value || etat.departements[0].id;
   $('fe-freq-unite').value = e ? (e.frequence_unite || '') : 'mois';
   $('fe-freq-nb').value = e?.frequence_nb || 1;
   $('fe-derniere').value = e?.derniere_realisation || '';
   $('fe-echeance').value = e?.prochaine_echeance || '';
   $('fe-actif').checked = e ? e.actif : true;
+  document.querySelector(`input[name=fe-dest][value=${e?.destinataires_choisis ? 'choix' : 'dep'}]`).checked = true;
+  majDestinataires((e?.essais_destinataires || []).map(x => x.utilisateur_id));
   majFreq();
-  // Un essai ponctuel complété n'a plus d'échéance
   $('fe-echeance').required = !(e && !e.prochaine_echeance);
   msg('fe-msg', '');
   ouvrir('f-essai');
@@ -632,31 +734,42 @@ function proposerEcheance() {
 
 async function enregistrerEssai(ev) {
   ev.preventDefault();
-  const id = $('form-essai').dataset.id;
+  let id = $('form-essai').dataset.id;
   const unite = $('fe-freq-unite').value;
   const nb = parseInt($('fe-freq-nb').value, 10);
   if (unite && !(nb > 0)) return msg('fe-msg', 'La fréquence doit être un nombre entier positif.');
+  const choisis = document.querySelector('input[name=fe-dest]:checked').value === 'choix';
+  const selection = choisis ? casesCochees('fe-dest-liste') : [];
+  if (choisis && !selection.length) return msg('fe-msg', 'Cochez au moins une personne, ou choisissez « Tout le département ».');
   const ligne = {
     nom: $('fe-nom').value.trim(),
-    departement: $('fe-dep').value.trim(),
+    departement_id: $('fe-dep').value,
     frequence_unite: unite || null,
     frequence_nb: unite ? nb : null,
     derniere_realisation: $('fe-derniere').value || null,
     prochaine_echeance: $('fe-echeance').value || null,
     actif: $('fe-actif').checked,
+    destinataires_choisis: choisis,
   };
-  if (!ligne.nom || !ligne.departement) return msg('fe-msg', 'Le nom et le département sont requis.');
-  const req = id ? sb.from('essais').update(ligne).eq('id', id) : sb.from('essais').insert(ligne);
-  const { error } = await req;
-  if (error) return msg('fe-msg', messageErreur(error));
+  if (!ligne.nom || !ligne.departement_id) return msg('fe-msg', 'Le nom et le département sont requis.');
+  const r = id ? await sb.from('essais').update(ligne).eq('id', id).select('id').single()
+               : await sb.from('essais').insert(ligne).select('id').single();
+  if (r.error) return msg('fe-msg', messageErreur(r.error));
+  id = r.data.id;
+  const del = await sb.from('essais_destinataires').delete().eq('essai_id', id);
+  if (del.error) return msg('fe-msg', messageErreur(del.error));
+  if (selection.length) {
+    const ins = await sb.from('essais_destinataires').insert(selection.map(u => ({ essai_id: id, utilisateur_id: u })));
+    if (ins.error) return msg('fe-msg', messageErreur(ins.error));
+  }
   fermer('f-essai');
-  toast(id ? 'Essai modifié.' : 'Essai ajouté.');
+  toast($('form-essai').dataset.id ? 'Essai modifié.' : 'Essai ajouté.');
   chargerEssais();
 }
 
 function ouvrirFait(e) {
   $('form-fait').dataset.id = e.id;
-  $('ff-nom').textContent = `${e.nom} — ${e.departement}`;
+  $('ff-nom').textContent = `${e.nom} — ${nomDep(e.departement_id)}`;
   $('ff-date').value = aujourdhuiISO();
   $('ff-date').max = aujourdhuiISO();
   msg('ff-msg', '');
@@ -688,18 +801,69 @@ function confirmer(titre, texte, action) {
   ouvrir('f-confirme');
 }
 
+/* ---------------------- Départements ---------------------- */
+async function chargerDepartements() {
+  if (!(await chargerReferences())) return;
+  const r = await sb.from('essais').select('departement_id');
+  const compte = {};
+  (r.data || []).forEach(e => { compte[e.departement_id] = (compte[e.departement_id] || 0) + 1; });
+  $('liste-dep').innerHTML = etat.departements.length ? etat.departements.map(d => {
+    const m = trierNoms(membresDe(d.id));
+    return `<tr>
+      <td><b>${esc(d.nom)}</b></td>
+      <td><div class="tags">${m.length ? m.map(u => `<span class="etiquette" style="${u.actif ? '' : 'opacity:.5'}">${esc(u.nom)}</span>`).join('') : '<span style="color:var(--doux)">Aucun membre</span>'}</div></td>
+      <td class="mm">${compte[d.id] || 0}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn second petit" data-editer-dep="${d.id}">Modifier</button>
+        <button class="btn second petit" data-supprimer-dep="${d.id}" data-nb="${compte[d.id] || 0}" title="Supprimer">🗑</button>
+      </td></tr>`;
+  }).join('') : '<tr><td colspan="4">Aucun département. Cliquez sur « + Ajouter un département ».</td></tr>';
+}
+
+function ouvrirDep(d) {
+  $('fd-titre').textContent = d ? 'Modifier le département' : 'Ajouter un département';
+  $('form-dep').dataset.id = d ? d.id : '';
+  $('fd-nom').value = d?.nom || '';
+  const membres = new Set(d ? membresDe(d.id).map(u => u.id) : []);
+  cases('fd-membres', trierNoms([...etat.utilisateurs]).map(u => ({ id: u.id, libelle: libelleUtil(u) })), membres,
+        "Aucun utilisateur. Ajoutez-en dans l'onglet « Utilisateurs ».");
+  msg('fd-msg', '');
+  ouvrir('f-dep');
+  $('fd-nom').focus();
+}
+
+async function enregistrerDep(ev) {
+  ev.preventDefault();
+  let id = $('form-dep').dataset.id;
+  const nom = $('fd-nom').value.trim();
+  if (!nom) return msg('fd-msg', 'Le nom est requis.');
+  const r = id ? await sb.from('departements').update({ nom }).eq('id', id).select('id').single()
+               : await sb.from('departements').insert({ nom }).select('id').single();
+  if (r.error) return msg('fd-msg', /departements_nom_unique/.test(r.error.message) ? 'Ce département existe déjà.' : messageErreur(r.error));
+  id = r.data.id;
+  const selection = casesCochees('fd-membres');
+  const del = await sb.from('membres_departement').delete().eq('departement_id', id);
+  if (del.error) return msg('fd-msg', messageErreur(del.error));
+  if (selection.length) {
+    const ins = await sb.from('membres_departement').insert(selection.map(u => ({ departement_id: id, utilisateur_id: u })));
+    if (ins.error) return msg('fd-msg', messageErreur(ins.error));
+  }
+  fermer('f-dep');
+  toast($('form-dep').dataset.id ? 'Département modifié.' : 'Département ajouté.');
+  chargerDepartements();
+}
+
 /* ---------------------- Utilisateurs ---------------------- */
 async function chargerUtilisateurs() {
-  const { data, error } = await sb.from('utilisateurs').select('*').order('nom');
-  if (error) return toast(messageErreur(error), true);
-  etat.utilisateurs = data || [];
-  majDepartements();
+  if (!(await chargerReferences())) return;
   const moi = etat.profil?.courriel;
-  $('liste-util').innerHTML = etat.utilisateurs.length ? etat.utilisateurs.map(u => `
+  $('liste-util').innerHTML = etat.utilisateurs.length ? etat.utilisateurs.map(u => {
+    const deps = depsDe(u.id);
+    return `
     <tr style="${u.actif ? '' : 'opacity:.5'}">
       <td><b>${esc(u.nom)}</b>${u.courriel === moi ? ' <span class="etiquette">vous</span>' : ''}</td>
       <td class="mm">${esc(u.courriel)}</td>
-      <td>${esc(u.departement) || '—'}</td>
+      <td><div class="tags">${deps.length ? deps.map(d => `<span class="etiquette">${esc(d.nom)}</span>`).join('') : '—'}</div></td>
       <td><span class="etiquette ${u.role === 'admin' ? 'admin' : ''}">${u.role === 'admin' ? 'Admin' : 'Utilisateur'}</span></td>
       <td class="mm">${u.recoit_avis ? '✉️' : '—'}</td>
       <td class="mm">${u.actif ? 'Oui' : 'Non'}</td>
@@ -707,7 +871,8 @@ async function chargerUtilisateurs() {
         <button class="btn second petit" data-editer-util="${u.id}">Modifier</button>
         ${u.courriel === moi ? '' : `<button class="btn second petit" data-supprimer-util="${u.id}" title="Enlever">🗑</button>`}
       </td>
-    </tr>`).join('') : '<tr><td colspan="7">Aucun utilisateur.</td></tr>';
+    </tr>`;
+  }).join('') : '<tr><td colspan="7">Aucun utilisateur.</td></tr>';
 }
 
 function ouvrirUtil(u) {
@@ -715,7 +880,8 @@ function ouvrirUtil(u) {
   $('form-util').dataset.id = u ? u.id : '';
   $('fu-nom').value = u?.nom || '';
   $('fu-courriel').value = u?.courriel || '';
-  $('fu-dep').value = u?.departement || '';
+  cases('fu-deps', etat.departements.map(d => ({ id: d.id, libelle: d.nom })), new Set(u ? depsDe(u.id).map(d => d.id) : []),
+        "Aucun département. Créez-en dans l'onglet « Départements ».");
   $('fu-role').value = u?.role || 'utilisateur';
   $('fu-avis').checked = u ? u.recoit_avis : true;
   $('fu-actif').checked = u ? u.actif : true;
@@ -726,22 +892,29 @@ function ouvrirUtil(u) {
 
 async function enregistrerUtil(ev) {
   ev.preventDefault();
-  const id = $('form-util').dataset.id;
+  let id = $('form-util').dataset.id;
   const ligne = {
     nom: $('fu-nom').value.trim(),
     courriel: $('fu-courriel').value.trim().toLowerCase(),
-    departement: $('fu-dep').value.trim(),
     role: $('fu-role').value,
     recoit_avis: $('fu-avis').checked,
     actif: $('fu-actif').checked,
   };
-  const req = id ? sb.from('utilisateurs').update(ligne).eq('id', id) : sb.from('utilisateurs').insert(ligne);
-  const { error } = await req;
-  if (error) return msg('fu-msg', messageErreur(error));
+  const r = id ? await sb.from('utilisateurs').update(ligne).eq('id', id).select('id').single()
+               : await sb.from('utilisateurs').insert(ligne).select('id').single();
+  if (r.error) return msg('fu-msg', messageErreur(r.error));
+  const nouveau = !id;
+  id = r.data.id;
+  const selection = casesCochees('fu-deps');
+  const del = await sb.from('membres_departement').delete().eq('utilisateur_id', id);
+  if (del.error) return msg('fu-msg', messageErreur(del.error));
+  if (selection.length) {
+    const ins = await sb.from('membres_departement').insert(selection.map(d => ({ departement_id: d, utilisateur_id: id })));
+    if (ins.error) return msg('fu-msg', messageErreur(ins.error));
+  }
   fermer('f-util');
-  toast(id ? 'Utilisateur modifié.' : 'Utilisateur ajouté.');
-  // Si l'admin modifie son propre profil, on le recharge
-  if (id && id === etat.profil?.id) {
+  toast(nouveau ? 'Utilisateur ajouté.' : 'Utilisateur modifié.');
+  if (id === etat.profil?.id) {
     const { data } = await sb.auth.getSession();
     return demarrerSession(data.session).then(() => changerOnglet(ligne.role === 'admin' ? 'utilisateurs' : 'tableau'));
   }
@@ -792,6 +965,24 @@ function brancher() {
   $('ff-date').addEventListener('change', majApercuFait);
   $('form-fait').addEventListener('submit', enregistrerFait);
   $('btn-ajout-util').onclick = () => ouvrirUtil(null);
+  $('btn-ajout-dep').onclick = () => ouvrirDep(null);
+  $('form-dep').addEventListener('submit', enregistrerDep);
+  $('fe-dep').addEventListener('change', () => majDestinataires());
+  document.querySelectorAll('input[name=fe-dest]').forEach(r => r.addEventListener('change', () => majDestinataires()));
+  $('liste-dep').addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const d = etat.departements.find(x => x.id === (b.dataset.editerDep || b.dataset.supprimerDep));
+    if (!d) return;
+    if (b.dataset.editerDep) return ouvrirDep(d);
+    if (+b.dataset.nb > 0) return toast(`Impossible : ${b.dataset.nb} essai(s) utilisent encore « ${d.nom} ». Déplacez-les ou supprimez-les d'abord.`, true);
+    confirmer('Supprimer le département', `Supprimer « ${d.nom} » ? Ses membres restent dans l'application.`, async () => {
+      const { error } = await sb.from('departements').delete().eq('id', d.id);
+      if (error) return toast(messageErreur(error), true);
+      toast('Département supprimé.');
+      chargerDepartements();
+    });
+  });
   $('form-util').addEventListener('submit', enregistrerUtil);
 
   $('liste-essais').addEventListener('click', ev => {
@@ -801,7 +992,7 @@ function brancher() {
     if (!e) return;
     if (b.dataset.fait) ouvrirFait(e);
     else if (b.dataset.editer) ouvrirEssai(e);
-    else if (b.dataset.supprimer) confirmer("Supprimer l'essai", `Supprimer « ${e.nom} » (${e.departement}) ? L'historique des réalisations est conservé.`, async () => {
+    else if (b.dataset.supprimer) confirmer("Supprimer l'essai", `Supprimer « ${e.nom} » (${nomDep(e.departement_id)}) ? L'historique des réalisations est conservé.`, async () => {
       const { error } = await sb.from('essais').delete().eq('id', e.id);
       if (error) return toast(messageErreur(error), true);
       toast('Essai supprimé.');

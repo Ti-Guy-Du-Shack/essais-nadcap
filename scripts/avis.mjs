@@ -1,6 +1,7 @@
 // Avis courriel quotidiens — exécuté par GitHub Actions (.github/workflows/avis-courriel.yml)
 //
-// Envoie un courriel aux personnes du département concerné quand un essai est :
+// Envoie un courriel aux destinataires de chaque essai (tout son département,
+// ou les personnes choisies dans l'essai) quand il est :
 //   - à 5 jours de l'échéance (passe à l'orange)
 //   - à 1 jour de l'échéance (dernier rappel)
 //   - dû aujourd'hui (rouge)
@@ -46,9 +47,14 @@ function declencheur(jours) {
   return null;
 }
 
-const essais = await lire('essais', 'select=*&actif=eq.true&prochaine_echeance=not.is.null');
-const personnes = await lire('utilisateurs', 'select=*&actif=eq.true&recoit_avis=eq.true');
-const admins = personnes.filter(p => p.role === 'admin');
+const essais = await lire('essais', 'select=*,essais_destinataires(utilisateur_id)&actif=eq.true&prochaine_echeance=not.is.null');
+const departements = await lire('departements', 'select=*');
+const membres = await lire('membres_departement', 'select=*');
+const utilisateurs = await lire('utilisateurs', 'select=*');
+const parId = new Map(utilisateurs.map(u => [u.id, u]));
+const nomDep = new Map(departements.map(d => [d.id, d.nom]));
+const recoit = u => u && u.actif && u.recoit_avis;
+const admins = utilisateurs.filter(u => recoit(u) && u.role === 'admin');
 
 // destinataire (courriel) -> { personne, items[] }
 const envois = new Map();
@@ -62,10 +68,13 @@ for (const e of essais) {
   const jours = enJour(e.prochaine_echeance) - enJour(aujourdhui);
   const d = declencheur(jours);
   if (!d) continue;
+  e.departement = nomDep.get(e.departement_id) || '';
   const item = { essai: e, jours, ...d };
-  const dep = personnes.filter(p => norm(p.departement) === norm(e.departement));
-  const cibles = dep.length ? dep : admins;
-  cibles.forEach(p => ajouter(p, item));
+  const ids = e.destinataires_choisis
+    ? (e.essais_destinataires || []).map(x => x.utilisateur_id)
+    : membres.filter(m => m.departement_id === e.departement_id).map(m => m.utilisateur_id);
+  const cibles = ids.map(id => parId.get(id)).filter(recoit);
+  (cibles.length ? cibles : admins).forEach(p => ajouter(p, item));
   if (d.type === 'retard') admins.forEach(p => ajouter(p, item));
 }
 
