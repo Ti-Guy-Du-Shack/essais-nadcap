@@ -1,0 +1,35 @@
+name: Avis courriel des essais
+
+on:
+  schedule:
+    # Tous les jours à 11 h UTC = 6 h (heure normale) / 7 h (heure avancée) au Québec
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+    inputs:
+      simulation:
+        description: 'Simulation : affiche les avis sans envoyer de courriel'
+        type: boolean
+        default: true
+
+jobs:
+  avis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Installer nodemailer
+        run: npm install --no-save --no-package-lock nodemailer@6
+      - name: Envoyer les avis
+        run: node scripts/avis.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          APP_URL: ${{ secrets.APP_URL }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.simulation || 'false' }}
