@@ -227,6 +227,16 @@ drop policy if exists h_lire on public.historique;
 create policy h_lire on public.historique for select to authenticated using (public.est_membre());
 -- (aucune écriture directe : l'historique passe seulement par marquer_fait)
 
+-- ---------- Permissions des rôles -----------------------------------
+-- Les nouveaux projets Supabase ne donnent plus ces droits automatiquement.
+-- (La sécurité ligne par ligne ci-dessus s'applique toujours.)
+
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.utilisateurs, public.essais to authenticated;
+grant select on public.historique to authenticated;
+grant select on public.utilisateurs, public.essais, public.historique to service_role;
+grant execute on function public.courriel_courant(), public.est_membre(), public.est_admin() to authenticated;
+
 -- =====================================================================
 --  PREMIER ADMINISTRATEUR — remplacez par votre nom et votre courriel
 -- =====================================================================
