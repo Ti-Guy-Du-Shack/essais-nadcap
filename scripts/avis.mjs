@@ -99,7 +99,7 @@ for (const { personne, items } of envois.values()) {
 
   const lignes = items.map(i => `
     <tr>
-      <td style="padding:8px 10px;border-bottom:1px solid #e3e7ec"><b>${esc(i.essai.nom)}</b><br><span style="color:#5f6f80;font-size:13px">${esc(i.essai.departement)}</span></td>
+      <td style="padding:8px 10px;border-bottom:1px solid #e3e7ec"><b>${esc(i.essai.nom)}</b>${i.essai.reference ? `<br><span style="font-size:13px">Réf. : <b>${esc(i.essai.reference)}</b></span>` : ''}<br><span style="color:#5f6f80;font-size:13px">${esc(i.essai.departement)}</span></td>
       <td style="padding:8px 10px;border-bottom:1px solid #e3e7ec">${lisible(i.essai.prochaine_echeance)}</td>
       <td style="padding:8px 10px;border-bottom:1px solid #e3e7ec"><span style="background:${i.couleur};color:#fff;padding:4px 9px;border-radius:12px;font-weight:bold;font-size:13px;white-space:nowrap">${esc(i.texte)}</span></td>
     </tr>`).join('');
@@ -117,7 +117,7 @@ for (const { personne, items } of envois.values()) {
   </div>`;
 
   const texte = `Bonjour ${personne.nom},\n\nEssais à surveiller :\n` +
-    items.map(i => `- ${i.essai.nom} (${i.essai.departement}) — échéance ${lisible(i.essai.prochaine_echeance)} — ${i.texte}`).join('\n') +
+    items.map(i => `- ${i.essai.nom}${i.essai.reference ? ` [Réf. ${i.essai.reference}]` : ''} (${i.essai.departement}) — échéance ${lisible(i.essai.prochaine_echeance)} — ${i.texte}`).join('\n') +
     (URL_APP ? `\n\nTableau de bord : ${URL_APP}` : '') + '\n';
 
   if (SIMULATION) {

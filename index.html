@@ -84,6 +84,8 @@
   .item .dep { font-size: 13px; color: var(--doux); }
   .item .champ { font-size: 13px; }
   .item .champ small { display: block; color: var(--doux); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  .item .ref { font-size: 12px; color: var(--texte); margin-top: 3px; }
+  .item .ref b { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
   .item.inactif { opacity: .55; }
   .pastille { display: inline-block; padding: 5px 10px; border-radius: 20px; color: #fff; background: var(--c); font-weight: 700; font-size: 13px; text-align: center; white-space: nowrap; }
   .actions { display: flex; gap: 6px; justify-content: flex-end; }
@@ -133,7 +135,14 @@
     .barre input[type=text], .barre select { min-width: 0; max-width: none; }
     th.mm, td.mm { display: none; }
   }
-  @media (min-width: 821px) { .item .details { display: contents; } .item .champ small.masque-desktop { display: none; } }
+  @media (min-width: 821px) {
+    .item .details { display: contents; } .item .champ small.masque-desktop { display: none; }
+    /* Grand écran : bande de couleur plus large et ligne teintée pour bien voir le statut */
+    .item, .entete-liste { grid-template-columns: 18px 1fr 140px 120px 120px 150px 200px; }
+    .item { border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+            background: color-mix(in srgb, var(--c) 9%, #fff); }
+    .item .pastille { font-size: 14px; padding: 6px 12px; }
+  }
 </style>
 </head>
 <body>
@@ -220,7 +229,7 @@
       </div>
 
       <div class="barre">
-        <input type="text" id="recherche" placeholder="Rechercher un essai…">
+        <input type="text" id="recherche" placeholder="Rechercher un essai ou un no…">
         <select id="filtre-dep"><option value="">Tous les départements</option></select>
         <label class="case"><input type="checkbox" id="voir-inactifs"> Afficher suspendus et complétés</label>
         <span class="espace"></span>
@@ -264,7 +273,7 @@
     <section id="onglet-historique" class="cache">
       <div class="barre"><strong>Essais réalisés (200 plus récents)</strong></div>
       <table>
-        <thead><tr><th>Date réalisée</th><th>Essai</th><th class="mm">Département</th><th class="mm">Échéance prévue</th><th>Inscrit par</th></tr></thead>
+        <thead><tr><th>Date réalisée</th><th>Essai</th><th class="bloc-ref">No de référence</th><th class="mm">Département</th><th class="mm">Échéance prévue</th><th>Inscrit par</th></tr></thead>
         <tbody id="liste-hist"></tbody>
       </table>
     </section>
@@ -294,6 +303,12 @@
       <div><label for="fe-derniere">Dernière réalisation</label><input id="fe-derniere" type="date"></div>
       <div><label for="fe-echeance">Prochaine échéance</label><input id="fe-echeance" type="date" required></div>
     </div>
+    <div class="bloc-ref">
+      <label for="fe-ref">No de référence / bon de travail <span style="font-weight:normal">(facultatif)</span></label>
+      <input id="fe-ref" type="text" maxlength="100" autocomplete="off" placeholder="ex. BT-12345">
+      <p class="note" style="margin-top:4px">Pour cette échéance seulement. Quand l'essai est marqué « Fait », le numéro est gardé dans l'historique et le champ se vide pour la prochaine fois.</p>
+    </div>
+    <p class="note sans-ref cache">Le no de référence sera disponible après la mise à jour de la base (supabase/migration-v3.sql dans le SQL Editor de Supabase).</p>
     <label>Qui reçoit les avis ?</label>
     <div class="radios">
       <label class="case"><input type="radio" name="fe-dest" value="dep" checked> Tout le département</label>
@@ -316,6 +331,10 @@
     <p class="sous" id="ff-nom" style="margin:0;color:var(--doux)"></p>
     <label for="ff-date">Date de réalisation</label>
     <input id="ff-date" type="date" required>
+    <div class="bloc-ref">
+      <label for="ff-ref">No de référence / bon de travail <span style="font-weight:normal">(facultatif)</span></label>
+      <input id="ff-ref" type="text" maxlength="100" autocomplete="off" placeholder="ex. BT-12345">
+    </div>
     <div class="apercu" id="ff-apercu"></div>
     <div id="ff-msg" class="msg err cache"></div>
     <div class="pied">
@@ -391,11 +410,11 @@
    ===================================================================== */
 const SUPABASE_URL = 'https://mpdfzcyzgbiiqsgtxssn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_QSUykFRNrieb567elX82hw_Ty1LOP8Y';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 /* ===================================================================== */
 const $ = (id) => document.getElementById(id);
-const etat = { profil: null, essais: [], utilisateurs: [], departements: [], membres: [], filtreStatut: '', modeCx: 'connexion', recuperation: false };
+const etat = { profil: null, essais: [], utilisateurs: [], departements: [], membres: [], filtreStatut: '', modeCx: 'connexion', recuperation: false, avecReference: false };
 let sb = null;
 
 const STATUTS = {
@@ -613,8 +632,17 @@ function destinatairesDe(e) {
   return liste.filter(u => u.actif && u.recoit_avis);
 }
 
+// La colonne « reference » existe-t-elle ? (migration-v3.sql exécutée)
+async function verifierReference() {
+  const { error } = await sb.from('essais').select('reference').limit(1);
+  etat.avecReference = !error;
+  document.querySelectorAll('.bloc-ref').forEach(el => el.classList.toggle('cache', !etat.avecReference));
+  document.querySelectorAll('.sans-ref').forEach(el => el.classList.toggle('cache', etat.avecReference));
+}
+
 async function chargerEssais() {
   if (!(await chargerReferences())) return;
+  if (chargerEssais.verifie !== true) { await verifierReference(); chargerEssais.verifie = true; }
   const { data, error } = await sb.from('essais').select('*, essais_destinataires(utilisateur_id)').order('prochaine_echeance', { ascending: true, nullsFirst: false });
   if (error) return toast(messageErreur(error), true);
   etat.essais = data || [];
@@ -632,7 +660,7 @@ function afficherEssais() {
   const texte = $('recherche').value.trim().toLowerCase();
   const dep = $('filtre-dep').value;
   const voirInactifs = $('voir-inactifs').checked;
-  const correspond = e => !texte || e.nom.toLowerCase().includes(texte) || nomDep(e.departement_id).toLowerCase().includes(texte);
+  const correspond = e => !texte || e.nom.toLowerCase().includes(texte) || nomDep(e.departement_id).toLowerCase().includes(texte) || (e.reference || '').toLowerCase().includes(texte);
 
   const enrichis = etat.essais.map(e => {
     const j = joursRestants(e.prochaine_echeance);
@@ -664,7 +692,7 @@ function afficherEssais() {
     return `
     <div class="item ${STATUTS[e.statut].cls} ${e.actif ? '' : 'inactif'}">
       <div class="bande"></div>
-      <div class="bloc-nom"><div class="nom">${esc(e.nom)}</div><div class="dep">${esc(nomDep(e.departement_id))}${e.actif ? '' : ' · <b>suspendu</b>'}</div><div class="avis" title="${esc(avis)}">${esc(avis)}</div></div>
+      <div class="bloc-nom"><div class="nom">${esc(e.nom)}</div><div class="dep">${esc(nomDep(e.departement_id))}${e.actif ? '' : ' · <b>suspendu</b>'}</div>${e.reference ? `<div class="ref">Réf. : <b>${esc(e.reference)}</b></div>` : ''}<div class="avis" title="${esc(avis)}">${esc(avis)}</div></div>
       <div class="details">
         <div class="champ"><small class="masque-desktop">Fréquence</small>${esc(texteFrequence(e))}</div>
         <div class="champ"><small class="masque-desktop">Dernière fois</small>${dateLisible(e.derniere_realisation)}</div>
@@ -717,6 +745,7 @@ function ouvrirEssai(e) {
   $('fe-freq-nb').value = e?.frequence_nb || 1;
   $('fe-derniere').value = e?.derniere_realisation || '';
   $('fe-echeance').value = e?.prochaine_echeance || '';
+  $('fe-ref').value = e?.reference || '';
   $('fe-actif').checked = e ? e.actif : true;
   document.querySelector(`input[name=fe-dest][value=${e?.destinataires_choisis ? 'choix' : 'dep'}]`).checked = true;
   majDestinataires((e?.essais_destinataires || []).map(x => x.utilisateur_id));
@@ -751,6 +780,7 @@ async function enregistrerEssai(ev) {
     actif: $('fe-actif').checked,
     destinataires_choisis: choisis,
   };
+  if (etat.avecReference) ligne.reference = $('fe-ref').value.trim() || null;
   if (!ligne.nom || !ligne.departement_id) return msg('fe-msg', 'Le nom et le département sont requis.');
   const r = id ? await sb.from('essais').update(ligne).eq('id', id).select('id').single()
                : await sb.from('essais').insert(ligne).select('id').single();
@@ -772,6 +802,7 @@ function ouvrirFait(e) {
   $('ff-nom').textContent = `${e.nom} — ${nomDep(e.departement_id)}`;
   $('ff-date').value = aujourdhuiISO();
   $('ff-date').max = aujourdhuiISO();
+  $('ff-ref').value = e.reference || '';
   msg('ff-msg', '');
   majApercuFait();
   ouvrir('f-fait');
@@ -786,7 +817,9 @@ function majApercuFait() {
 }
 async function enregistrerFait(ev) {
   ev.preventDefault();
-  const { error } = await sb.rpc('marquer_fait', { p_essai: $('form-fait').dataset.id, p_date: $('ff-date').value });
+  const params = { p_essai: $('form-fait').dataset.id, p_date: $('ff-date').value };
+  if (etat.avecReference) params.p_reference = $('ff-ref').value.trim() || null;
+  const { error } = await sb.rpc('marquer_fait', params);
   if (error) return msg('ff-msg', messageErreur(error));
   fermer('f-fait');
   toast('Réalisation enregistrée.');
@@ -923,6 +956,7 @@ async function enregistrerUtil(ev) {
 
 /* ---------------------- Historique ---------------------- */
 async function chargerHistorique() {
+  if (chargerEssais.verifie !== true) { await verifierReference(); chargerEssais.verifie = true; }
   const { data, error } = await sb.from('historique').select('*').order('date_realisation', { ascending: false }).order('enregistre_le', { ascending: false }).limit(200);
   if (error) return toast(messageErreur(error), true);
   $('liste-hist').innerHTML = (data && data.length) ? data.map(h => {
@@ -930,10 +964,11 @@ async function chargerHistorique() {
     return `<tr>
       <td>${dateLisible(h.date_realisation)}${retard ? ' <span class="etiquette" style="background:#111;color:#fff">en retard</span>' : ''}</td>
       <td><b>${esc(h.essai_nom)}</b></td>
+      ${etat.avecReference ? `<td>${esc(h.reference || '—')}</td>` : ''}
       <td class="mm">${esc(h.departement)}</td>
       <td class="mm">${dateLisible(h.echeance_prevue)}</td>
       <td>${esc(h.enregistre_par)}</td></tr>`;
-  }).join('') : '<tr><td colspan="5">Aucune réalisation inscrite pour le moment.</td></tr>';
+  }).join('') : `<tr><td colspan="${etat.avecReference ? 6 : 5}">Aucune réalisation inscrite pour le moment.</td></tr>`;
 }
 
 /* ---------------------- Événements ---------------------- */

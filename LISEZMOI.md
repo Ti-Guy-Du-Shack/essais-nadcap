@@ -9,6 +9,7 @@ Tableau de bord web (GitHub Pages) + base de données commune (Supabase) + avis 
 | `index.html` | L'application (tableau de bord, utilisateurs, historique) |
 | `supabase/schema.sql` | Création de la base, de la sécurité et du premier administrateur |
 | `supabase/migration-v2.sql` | Départements et destinataires par essai (à exécuter après `schema.sql`) |
+| `supabase/migration-v3.sql` | No de référence / bon de travail par réalisation (à exécuter après `migration-v2.sql`) |
 | `scripts/avis.mjs` | Script qui envoie les avis courriel |
 | `.github/workflows/avis-courriel.yml` | Lance le script chaque matin vers 6 h |
 
@@ -35,7 +36,7 @@ Seuls les utilisateurs actifs avec « Avis » coché reçoivent des courriels. L
 1. Créez un compte sur <https://supabase.com>, puis un **nouveau projet** (région : *Canada (Central)*).
 2. Ouvrez `supabase/schema.sql`, remplacez à la fin **`Votre nom`** et **`votre.courriel@exemple.com`** par les vôtres.
 3. Dans Supabase : **SQL Editor → New query**, collez tout le fichier, cliquez **Run**.
-   Faites ensuite la même chose avec `supabase/migration-v2.sql`.
+   Faites ensuite la même chose avec `supabase/migration-v2.sql`, puis `supabase/migration-v3.sql`.
 4. **Authentication → URL Configuration** :
    - *Site URL* : l'adresse GitHub Pages de l'app (ex. `https://ti-guy-du-shack.github.io/essais/`)
    - *Redirect URLs* : ajoutez la même adresse.
@@ -92,6 +93,8 @@ La clé publique peut être visible sans risque : toutes les règles d'accès so
 
 - **Administrateur** : gère les essais, les départements et les utilisateurs.
 - **Utilisateur** : consulte le tableau de bord et marque les essais « Fait ».
+
+**No de référence / bon de travail** : facultatif, inscrit dans « Modifier » (ou au moment de « Fait »). Il s'affiche au tableau de bord et dans les avis courriel. Quand l'essai est marqué « Fait », le numéro est gardé dans l'historique et le champ se vide pour la prochaine échéance.
 
 « Fait » enregistre la date dans l'historique et calcule la prochaine échéance **à partir de la date de réalisation**. Un administrateur peut toujours corriger l'échéance avec « Modifier ».
 

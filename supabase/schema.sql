@@ -3,7 +3,8 @@
 --  À coller dans Supabase > SQL Editor > New query, puis « Run ».
 --  AVANT d'exécuter : remplacez votre nom et votre courriel à la fin
 --  du fichier (section « PREMIER ADMINISTRATEUR »).
---  ENSUITE : exécutez aussi migration-v2.sql (départements).
+--  ENSUITE : exécutez aussi migration-v2.sql (départements),
+--  puis migration-v3.sql (no de référence).
 -- =====================================================================
 
 -- ---------- Tables ---------------------------------------------------
