@@ -132,7 +132,7 @@
     .item .details { grid-area: d; display: flex; gap: 14px; flex-wrap: wrap; }
     .item .actions { grid-area: a; justify-content: flex-start; }
     .masque-mobile { display: none; }
-    .barre input[type=text], .barre select { min-width: 0; max-width: none; }
+    .barre input[type=text], .barre select { min-width: 0; max-width: none; flex: 1 1 100%; }
     th.mm, td.mm { display: none; }
   }
   @media (min-width: 821px) {
@@ -410,7 +410,7 @@
    ===================================================================== */
 const SUPABASE_URL = 'https://mpdfzcyzgbiiqsgtxssn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_QSUykFRNrieb567elX82hw_Ty1LOP8Y';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 
 /* ===================================================================== */
 const $ = (id) => document.getElementById(id);
@@ -692,11 +692,11 @@ function afficherEssais() {
     return `
     <div class="item ${STATUTS[e.statut].cls} ${e.actif ? '' : 'inactif'}">
       <div class="bande"></div>
-      <div class="bloc-nom"><div class="nom">${esc(e.nom)}</div><div class="dep">${esc(nomDep(e.departement_id))}${e.actif ? '' : ' · <b>suspendu</b>'}</div>${e.reference ? `<div class="ref">Réf. : <b>${esc(e.reference)}</b></div>` : ''}<div class="avis" title="${esc(avis)}">${esc(avis)}</div></div>
+      <div class="bloc-nom"><div class="nom">${esc(e.nom)}</div><div class="dep">${esc(nomDep(e.departement_id))}${e.actif ? '' : ' · <b>suspendu</b>'}</div><div class="avis" title="${esc(avis)}">${esc(avis)}</div></div>
       <div class="details">
         <div class="champ"><small class="masque-desktop">Fréquence</small>${esc(texteFrequence(e))}</div>
         <div class="champ"><small class="masque-desktop">Dernière fois</small>${dateLisible(e.derniere_realisation)}</div>
-        <div class="champ"><small class="masque-desktop">Échéance</small><b>${dateLisible(e.prochaine_echeance)}</b></div>
+        <div class="champ"><small class="masque-desktop">Échéance</small><b>${dateLisible(e.prochaine_echeance)}</b>${e.reference ? `<div class="ref">Réf. : <b>${esc(e.reference)}</b></div>` : ''}</div>
       </div>
       <div class="bloc-statut"><span class="pastille">${texteStatut(e.jours)}</span></div>
       <div class="actions">
